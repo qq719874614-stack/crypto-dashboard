@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>加密货币仪表盘</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--card2:#1c2330;--line:#2a3342;--txt:#e6edf3;--mut:#8b98a9;--red:#f6465d;--grn:#0ecb81;--acc:#f0b90b;--blue:#58a6ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:880px;margin:0 auto;padding:0 12px 40px}
+#clockbar{position:sticky;top:0;z-index:50;background:rgba(13,17,23,.96);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;padding:8px 12px;max-width:880px;margin:0 auto}
+.clock .city{color:var(--mut);font-size:11px}
+.clock .time{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.clock .date{color:var(--mut);font-size:11px}
+.clock.r{text-align:right}
+h1{font-size:20px;margin:16px 0 2px}
+.sub{color:var(--mut);font-size:12px;margin-bottom:12px}
+h2{font-size:16px;margin:22px 0 10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+.fngnum{font-size:44px;font-weight:800;line-height:1}
+.fnglabel{font-size:15px;font-weight:700;margin-top:4px}
+.gauge{height:10px;border-radius:5px;margin:14px 0 4px;background:linear-gradient(90deg,#ea3943,#f5a623 35%,#f0e68c 50%,#93d900 70%,#16c784);position:relative}
+.gauge .pin{position:absolute;top:-4px;width:4px;height:18px;background:#fff;border-radius:2px;box-shadow:0 0 4px #000}
+.gscale{display:flex;justify-content:space-between;color:var(--mut);font-size:10px}
+.kv{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:none}
+.kv .k{color:var(--mut)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cards{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.card:active{background:var(--card2)}
+.chead{display:flex;align-items:center;gap:8px}
+.chead img{width:24px;height:24px;border-radius:50%}
+.sym{font-size:16px;font-weight:800}
+.cname{color:var(--mut);font-size:12px}
+.rank{margin-left:auto;color:var(--mut);font-size:11px;border:1px solid var(--line);border-radius:20px;padding:1px 8px}
+.price{font-size:21px;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.chg{display:flex;gap:14px;font-size:12px;color:var(--mut)}
+.up{color:var(--red)!important}.dn{color:var(--grn)!important}
+canvas.mini{width:100%;height:86px;display:block;margin:8px 0 4px}
+.levels{font-size:12px}
+.levels .row{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line)}
+.levels .row:last-child{border-bottom:none}
+.levels .lab{color:var(--mut)}
+.levels .basis{color:var(--mut);font-size:11px}
+.na{color:var(--mut);font-size:12px;padding:10px 0}
+.tag{display:inline-block;font-size:11px;color:var(--acc);border:1px solid var(--acc);border-radius:20px;padding:0 8px;margin-left:6px}
+button{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer}
+button.on{background:var(--acc);color:#000;border-color:var(--acc);font-weight:700}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.toolbar .src{color:var(--mut);font-size:11px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;display:none;overflow-y:auto}
+#modal.open{display:block}
+.mbox{background:var(--card);max-width:820px;margin:24px auto;border-radius:14px;padding:16px;border:1px solid var(--line)}
+@media(max-width:640px){.mbox{margin:8px}}
+.mhead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.mhead .sym{font-size:19px}
+#closeBtn{margin-left:auto}
+canvas.big{width:100%;height:340px;display:block}
+#ohlc{font-size:12px;color:var(--mut);min-height:18px;margin:6px 0;font-variant-numeric:tabular-nums}
+footer{color:var(--mut);font-size:11px;margin-top:26px;line-height:1.7}
+a{color:var(--blue)}
+</style>
+</head>
+<body>
+<div id="clockbar">
+  <div class="clock"><div class="city">北京时间</div><div class="time" id="bjTime">--:--:--</div><div class="date" id="bjDate"></div></div>
+  <div class="clock r"><div class="city">美国时间（美东）</div><div class="time" id="nyTime">--:--:--</div><div class="date" id="nyDate"></div></div>
+</div>
+<div class="wrap">
+  <h1>加密货币仪表盘</h1>
+  <div class="sub">主流币 + 热门榜 · 现货长期视角 · 关键位与 K 线 · 非投资建议</div>
+  <div class="toolbar">
+    <button id="refreshBtn">刷新</button>
+    <span class="src" id="srcLine">加载中…</span>
+  </div>
+
+  <div class="grid2">
+    <div class="panel" id="fngPanel"><h2 style="margin-top:0">恐慌贪婪指数</h2><div class="na">加载中…</div></div>
+    <div class="panel" id="globalPanel"><h2 style="margin-top:0">市场总览</h2><div class="na">加载中…</div></div>
+  </div>
+
+  <h2>主流币</h2>
+  <div class="cards" id="mainCards"><div class="na">加载中…</div></div>
+
+  <h2>热门榜 <span class="tag">CoinGecko 热门 · 非推荐</span></h2>
+  <div class="cards" id="trendCards"><div class="na">加载中…</div></div>
+
+  <footer>
+    数据来源：CoinGecko 公开接口（价格/市值/热门榜）、Alternative.me（恐慌贪婪指数）、Binance 现货公开接口 data-api.binance.vision（K 线），OKX 现货接口兜底。公开接口数据可能延迟，非交易所实时行情，下单价以所用平台为准。<br>
+    支撑/阻力/失效位由日线前高前低、MA20/50/200、斐波那契回撤自动计算，仅为结构参考。热门榜为搜索热度排序，不构成推荐。本页不提供买卖指令，不构成投资建议；加密资产波动极大，请自行评估风险。
+  </footer>
+</div>
+
+<div id="modal"><div class="mbox">
+  <div class="mhead"><span class="sym" id="mSym"></span><span class="cname" id="mName"></span>
+    <button id="tabD" class="on">日K</button><button id="tabW">周K</button>
+    <button id="closeBtn">关闭</button></div>
+  <div id="ohlc">点按 K 线查看单根 OHLC</div>
+  <canvas class="big" id="bigCanvas"></canvas>
+  <div class="levels" id="mLevels" style="margin-top:10px"></div>
+  <div class="na" id="mNote"></div>
+</div></div>
+
+<script>
+"use strict";
+const MAINSTREAM=[
+ {id:"bitcoin",sym:"BTC",name:"Bitcoin"},
+ {id:"ethereum",sym:"ETH",name:"Ethereum"},
+ {id:"solana",sym:"SOL",name:"Solana"},
+ {id:"ripple",sym:"XRP",name:"XRP"},
+ {id:"dogecoin",sym:"DOGE",name:"Dogecoin"},
+ {id:"cardano",sym:"ADA",name:"Cardano"},
+ {id:"chainlink",sym:"LINK",name:"Chainlink"},
+ {id:"avalanche-2",sym:"AVAX",name:"Avalanche"}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmtPrice(p){if(p==null||!isFinite(p))return"—";if(p>=1000)return p.toLocaleString("en-US",{maximumFractionDigits:1});if(p>=1)return p.toFixed(3).replace(/0+$/,"").replace(/\.$/,"");if(p>=0.01)return p.toFixed(4);return p.toPrecision(3)}
+function fmtPct(v){if(v==null||!isFinite(v))return"—";return (v>=0?"+":"")+v.toFixed(2)+"%"}
+function cls(v){return v==null?"":(v>=0?"up":"dn")}
+function fmtBig(v){if(v==null||!isFinite(v))return"—";if(v>=1e12)return"$"+(v/1e12).toFixed(2)+" 万亿";if(v>=1e8)return"$"+(v/1e8).toFixed(1)+" 亿";return"$"+v.toLocaleString("en-US",{maximumFractionDigits:0})}
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error(r.status);return r.json()}
+
+/* ---------- 时钟 ---------- */
+function tickClock(){
+  const now=new Date();
+  const f=tz=>new Intl.DateTimeFormat("zh-CN",{timeZone:tz,hour12:false,hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(now);
+  const d=tz=>new Intl.DateTimeFormat("zh-CN",{timeZone:tz,month:"numeric",day:"numeric",weekday:"short"}).format(now);
+  $("bjTime").textContent=f("Asia/Shanghai");$("bjDate").textContent=d("Asia/Shanghai");
+  $("nyTime").textContent=f("America/New_York");$("nyDate").textContent=d("America/New_York");
+}
+tickClock();setInterval(tickClock,1000);
+
+/* ---------- K线数据 ---------- */
+const klineCache={};
+async function fetchKlines(sym,interval){
+  const key=sym+"_"+interval;
+  if(klineCache[key])return klineCache[key];
+  const lim=interval==="1w"?200:280;
+  let bars=null,src="";
+  try{
+    const d=await getJSON("https://data-api.binance.vision/api/v3/klines?symbol="+sym+"USDT&interval="+interval+"&limit="+lim);
+    if(Array.isArray(d)&&d.length){bars=d.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));src="Binance 现货";}
+  }catch(e){}
+  if(!bars){
+    try{
+      const bar=interval==="1w"?"1W":"1D";
+      const d=await getJSON("https://www.okx.com/api/v5/market/candles?instId="+sym+"-USDT&bar="+bar+"&limit=300");
+      if(d&&d.code==="0"&&d.data&&d.data.length){
+        bars=d.data.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]})).reverse();
+        src="OKX 现货";
+      }
+    }catch(e){}
+  }
+  const out={bars,src};
+  if(bars)klineCache[key]=out;
+  return out;
+}
+function maArr(bars,n){const out=new Array(bars.length).fill(null);let s=0;for(let i=0;i<bars.length;i++){s+=bars[i].c;if(i>=n)s-=bars[i-n].c;if(i>=n-1)out[i]=s/n}return out}
+
+/* ---------- 关键位 ---------- */
+function calcLevels(bars,price){
+  if(!bars||bars.length<30||!price)return null;
+  const cands=[];
+  const seg=(n,label)=>{const s=bars.slice(-n);cands.push({p:Math.max(...s.map(b=>b.h)),b:label+"前高"});cands.push({p:Math.min(...s.map(b=>b.l)),b:label+"前低"})};
+  seg(60,"近60日");seg(120,"近120日");seg(Math.min(260,bars.length),"近260日");
+  [20,50,200].forEach(n=>{const m=maArr(bars,n);const v=m[m.length-1];if(v)cands.push({p:v,b:"MA"+n})});
+  const s260=bars.slice(-260),hi=Math.max(...s260.map(b=>b.h)),lo=Math.min(...s260.map(b=>b.l));
+  [0.236,0.382,0.5,0.618,0.786].forEach(f=>cands.push({p:hi-(hi-lo)*f,b:"斐波那契"+(f*100).toFixed(1)+"%"}));
+  const pick=(list)=>{const out=[];for(const c of list){if(out.every(o=>Math.abs(o.p-c.p)/price>0.01))out.push(c);if(out.length>=2)break}return out};
+  const above=pick(cands.filter(c=>c.p>price*1.001).sort((a,b)=>a.p-b.p));
+  const below=pick(cands.filter(c=>c.p<price*0.999).sort((a,b)=>b.p-a.p));
+  return {r1:above[0]||null,r2:above[1]||null,s1:below[0]||null,s2:below[1]||null,inv:below[0]||null};
+}
+function levelRows(lv,price){
+  if(!lv)return '<div class="na">日线数据不足，关键位暂取不到</div>';
+  const row=(lab,x)=>x?'<div class="row"><span class="lab">'+lab+'</span><span>$'+fmtPrice(x.p)+' <span class="'+cls((x.p/price-1)*100)+'">'+fmtPct((x.p/price-1)*100)+'</span> <span class="basis">'+esc(x.b)+'</span></span></div>'
+    :'<div class="row"><span class="lab">'+lab+'</span><span>—</span></div>';
+  return row("阻力2",lv.r2)+row("阻力1",lv.r1)+row("支撑1",lv.s1)+row("支撑2",lv.s2)+
+    (lv.inv?'<div class="row"><span class="lab">失效位（日线收盘跌破）</span><span>$'+fmtPrice(lv.inv.p)+'</span></div>':"");
+}
+
+/* ---------- 绘图 ---------- */
+function drawCandles(cv,bars,opts){
+  opts=opts||{};
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(!W||!H)return null;
+  cv.width=W*dpr;cv.height=H*dpr;
+  const ctx=cv.getContext("2d");ctx.scale(dpr,dpr);
+  const padR=opts.labels?64:4,padT=8,volH=opts.volume?H*0.16:0,padB=volH+4;
+  const plotW=W-padR-4,plotH=H-padT-padB;
+  let hi=-Infinity,lo=Infinity,vmax=0;
+  bars.forEach(b=>{hi=Math.max(hi,b.h);lo=Math.min(lo,b.l);vmax=Math.max(vmax,b.v)});
+  const lvLines=[];
+  if(opts.levels){[["阻力",opts.levels.r1,"#f6465d"],["支撑",opts.levels.s1,"#0ecb81"],["失效位",opts.levels.inv,"#f0b90b"]].forEach(([n,x,c])=>{if(x&&x.p>lo*0.9&&x.p<hi*1.1){lvLines.push({n,p:x.p,c});hi=Math.max(hi,x.p);lo=Math.min(lo,x.p)}})}
+  const pad=(hi-lo)*0.06||hi*0.01;hi+=pad;lo-=pad;
+  const y=p=>padT+(hi-p)/(hi-lo)*plotH;
+  const step=plotW/bars.length,bw=Math.max(1,step*0.65);
+  const x=i=>4+step*i+step/2;
+  if(opts.mas){opts.mas.forEach(([n,color])=>{const m=maArr(opts.maSource||bars,n);const off=(opts.maSource||bars).length-bars.length;ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();let started=false;bars.forEach((b,i)=>{const v=m[i+off];if(v==null)return;if(!started){ctx.moveTo(x(i),y(v));started=true}else ctx.lineTo(x(i),y(v))});ctx.stroke()})}
+  bars.forEach((b,i)=>{
+    const up=b.c>=b.o,col=up?"#f6465d":"#0ecb81";
+    ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x(i),y(b.h));ctx.lineTo(x(i),y(b.l));ctx.stroke();
+    const t=y(Math.max(b.o,b.c)),hgt=Math.max(1,Math.abs(y(b.o)-y(b.c)));
+    ctx.fillRect(x(i)-bw/2,t,bw,hgt);
+    if(opts.volume&&vmax>0){ctx.globalAlpha=.55;const vh=b.v/vmax*(volH-4);ctx.fillRect(x(i)-bw/2,H-vh-2,bw,vh);ctx.globalAlpha=1}
+  });
+  lvLines.forEach(L=>{
+    ctx.strokeStyle=L.c;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(4,y(L.p));ctx.lineTo(4+plotW,y(L.p));ctx.stroke();ctx.setLineDash([]);
+    if(opts.labels){ctx.fillStyle=L.c;ctx.font="10px sans-serif";ctx.fillText(L.n+" "+fmtPrice(L.p),8+plotW,y(L.p)+3)}
+  });
+  if(opts.labels){ctx.fillStyle="#8b98a9";ctx.font="10px sans-serif";ctx.fillText(fmtPrice(hi-pad),8+plotW,padT+8);ctx.fillText(fmtPrice(lo+pad),8+plotW,padT+plotH)}
+  return {x,step,bars};
+}
+
+/* ---------- 卡片 ---------- */
+const coinState={};
+async function renderCards(el,coins,marketMap){
+  el.innerHTML="";
+  for(const coin of coins){
+    const m=marketMap[coin.id]||{};
+    const price=m.current_price!=null?m.current_price:null;
+    const card=document.createElement("div");card.className="card";
+    card.innerHTML=
+      '<div class="chead">'+(m.image?'<img src="'+esc(m.image)+'" alt="">':"")+
+      '<span class="sym">'+esc(coin.sym)+'</span><span class="cname">'+esc(coin.name)+'</span>'+
+      '<span class="rank">'+(m.market_cap_rank?"市值 #"+m.market_cap_rank:"市值 —")+'</span></div>'+
+      '<div class="price">'+(price!=null?"$"+fmtPrice(price):"价格暂取不到")+'</div>'+
+      '<div class="chg"><span>24h <b class="'+cls(m.price_change_percentage_24h_in_currency)+'">'+fmtPct(m.price_change_percentage_24h_in_currency)+'</b></span>'+
+      '<span>7d <b class="'+cls(m.price_change_percentage_7d_in_currency)+'">'+fmtPct(m.price_change_percentage_7d_in_currency)+'</b></span>'+
+      '<span>市值 '+fmtBig(m.market_cap)+'</span></div>'+
+      '<canvas class="mini"></canvas>'+
+      '<div class="levels"><div class="na">关键位计算中…</div></div>';
+    el.appendChild(card);
+    const st={coin,price,levels:null,src:""};
+    coinState[coin.sym]=st;
+    card.addEventListener("click",()=>openModal(st));
+    fetchKlines(coin.sym,"1d").then(({bars,src})=>{
+      st.daily=bars;st.src=src;
+      const lvEl=card.querySelector(".levels");
+      if(!bars){lvEl.innerHTML='<div class="na">K线暂取不到（无现货交易对或接口不可用），关键位无法计算</div>';return}
+      const p=price!=null?price:bars[bars.length-1].c;
+      st.levels=calcLevels(bars,p);
+      lvEl.innerHTML=levelRows(st.levels,p);
+      requestAnimationFrame(()=>drawCandles(card.querySelector("canvas.mini"),bars.slice(-60),{levels:st.levels,labels:true}));
+    });
+  }
+}
+
+/* ---------- 大图 ---------- */
+let modalState=null,modalGeom=null;
+function openModal(st){
+  modalState=st;
+  $("mSym").textContent=st.coin.sym;$("mName").textContent=st.coin.name;
+  $("modal").classList.add("open");
+  setTab("1d");
+}
+function setTab(interval){
+  $("tabD").classList.toggle("on",interval==="1d");
+  $("tabW").classList.toggle("on",interval==="1w");
+  const st=modalState;if(!st)return;
+  $("ohlc").textContent="加载中…";
+  fetchKlines(st.coin.sym,interval).then(({bars,src})=>{
+    if(modalState!==st)return;
+    if(!bars){$("ohlc").textContent="K线暂取不到（无现货交易对或接口不可用）";$("mLevels").innerHTML="";$("mNote").textContent="";return}
+    const show=interval==="1d"?bars.slice(-160):bars.slice(-160);
+    modalGeom=drawCandles($("bigCanvas"),show,{volume:true,labels:true,levels:st.levels,mas:[[20,"#f0b90b"],[50,"#58a6ff"],[200,"#bc8cff"]],maSource:bars});
+    const last=show[show.length-1];
+    $("ohlc").textContent="点按 K 线查看单根 OHLC · 最新收 $"+fmtPrice(last.c)+" · MA20/50/200";
+    $("mLevels").innerHTML=st.levels?levelRows(st.levels,st.price!=null?st.price:last.c):"";
+    $("mNote").textContent="K线来源："+src+" 现货公开接口，可能延迟。关键位为日线结构参考，非投资建议。";
+  });
+}
+$("tabD").addEventListener("click",()=>setTab("1d"));
+$("tabW").addEventListener("click",()=>setTab("1w"));
+$("closeBtn").addEventListener("click",()=>$("modal").classList.remove("open"));
+$("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal").classList.remove("open")});
+$("bigCanvas").addEventListener("click",e=>{
+  if(!modalGeom)return;
+  const r=e.target.getBoundingClientRect();
+  const i=Math.floor((e.clientX-r.left-4)/modalGeom.step);
+  const b=modalGeom.bars[i];if(!b)return;
+  const d=new Date(b.t);
+  $("ohlc").textContent=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+
+    " 开 $"+fmtPrice(b.o)+" 高 $"+fmtPrice(b.h)+" 低 $"+fmtPrice(b.l)+" 收 $"+fmtPrice(b.c)+
+    " 涨跌 "+fmtPct((b.c/b.o-1)*100);
+});
+
+/* ---------- 恐慌贪婪 / 总览 ---------- */
+const FNG_ZH={"Extreme Fear":"极度恐慌","Fear":"恐慌","Neutral":"中性","Greed":"贪婪","Extreme Greed":"极度贪婪"};
+async function loadFng(){
+  try{
+    const d=await getJSON("https://api.alternative.me/fng/?limit=8");
+    const a=d.data;if(!a||!a.length)throw 0;
+    const cur=a[0],yest=a[1],week=a[7]||a[a.length-1];
+    const v=+cur.value;
+    $("fngPanel").innerHTML='<h2 style="margin-top:0">恐慌贪婪指数</h2>'+
+      '<div class="fngnum">'+v+'</div><div class="fnglabel">'+esc(FNG_ZH[cur.value_classification]||cur.value_classification)+'</div>'+
+      '<div class="gauge"><div class="pin" style="left:calc('+v+'% - 2px)"></div></div>'+
+      '<div class="gscale"><span>0 极度恐慌</span><span>50 中性</span><span>100 极度贪婪</span></div>'+
+      '<div style="margin-top:10px">'+
+      '<div class="kv"><span class="k">昨日</span><span>'+esc(yest?yest.value+"（"+(FNG_ZH[yest.value_classification]||yest.value_classification)+"）":"—")+'</span></div>'+
+      '<div class="kv"><span class="k">上周</span><span>'+esc(week?week.value+"（"+(FNG_ZH[week.value_classification]||week.value_classification)+"）":"—")+'</span></div></div>'+
+      '<div class="na">来源：Alternative.me · 每日更新</div>';
+  }catch(e){$("fngPanel").innerHTML='<h2 style="margin-top:0">恐慌贪婪指数</h2><div class="na">暂取不到，点刷新重试</div>'}
+}
+async function loadGlobal(){
+  try{
+    const d=await getJSON("https://api.coingecko.com/api/v3/global");
+    const g=d.data;
+    const chg=g.market_cap_change_percentage_24h_usd;
+    $("globalPanel").innerHTML='<h2 style="margin-top:0">市场总览</h2>'+
+      '<div class="kv"><span class="k">总市值</span><span>'+fmtBig(g.total_market_cap.usd)+' <b class="'+cls(chg)+'">'+fmtPct(chg)+'</b></span></div>'+
+      '<div class="kv"><span class="k">BTC 市占率</span><span>'+g.market_cap_percentage.btc.toFixed(1)+'%</span></div>'+
+      '<div class="kv"><span class="k">ETH 市占率</span><span>'+g.market_cap_percentage.eth.toFixed(1)+'%</span></div>'+
+      '<div class="kv"><span class="k">24h 总成交额</span><span>'+fmtBig(g.total_volume.usd)+'</span></div>'+
+      '<div class="kv"><span class="k">活跃币种</span><span>'+g.active_cryptocurrencies.toLocaleString("en-US")+'</span></div>'+
+      '<div class="na">来源：CoinGecko · 可能延迟</div>';
+  }catch(e){$("globalPanel").innerHTML='<h2 style="margin-top:0">市场总览</h2><div class="na">暂取不到，点刷新重试</div>'}
+}
+
+/* ---------- 主流程 ---------- */
+async function loadMarkets(ids){
+  const url="https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids="+ids.join(",")+"&price_change_percentage=24h,7d";
+  const d=await getJSON(url);
+  const map={};d.forEach(m=>map[m.id]=m);return map;
+}
+async function loadAll(){
+  $("srcLine").textContent="加载中…";
+  loadFng();loadGlobal();
+  let okMain=false;
+  try{
+    const map=await loadMarkets(MAINSTREAM.map(c=>c.id));
+    await renderCards($("mainCards"),MAINSTREAM,map);okMain=true;
+  }catch(e){$("mainCards").innerHTML='<div class="na">主流币行情暂取不到（CoinGecko 接口不可用或限流），点刷新重试</div>'}
+  try{
+    const t=await getJSON("https://api.coingecko.com/api/v3/search/trending");
+    const coins=(t.coins||[]).slice(0,8).map(x=>({id:x.item.id,sym:String(x.item.symbol).toUpperCase(),name:x.item.name}));
+    let map={};
+    try{map=await loadMarkets(coins.map(c=>c.id))}catch(e){}
+    await renderCards($("trendCards"),coins,map);
+  }catch(e){$("trendCards").innerHTML='<div class="na">热门榜暂取不到，点刷新重试</div>'}
+  const now=new Date();
+  $("srcLine").textContent="更新于北京时间 "+new Intl.DateTimeFormat("zh-CN",{timeZone:"Asia/Shanghai",hour12:false,month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}).format(now)+" · CoinGecko / Binance 现货公开接口，可能延迟";
+}
+$("refreshBtn").addEventListener("click",()=>{Object.keys(klineCache).forEach(k=>delete klineCache[k]);loadAll()});
+loadAll();
+</script>
+</body>
+</html>
